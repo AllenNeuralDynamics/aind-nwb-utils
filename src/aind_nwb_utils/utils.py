@@ -465,7 +465,9 @@ def _get_session_start_date_time(session_start_date_string: str) -> datetime:
 
 
 def get_subject_nwb_object(
-    data_description: dict[str, Any], subject_metadata: dict[str, Any]
+    data_description: dict[str, Any],
+    subject_metadata: dict[str, Any],
+    session_start_date_time: Union[dt, None] = None,
 ) -> Subject:
     """
     Return the NWB Subject object made from the metadata files
@@ -477,6 +479,10 @@ def get_subject_nwb_object(
 
     subject_metadata: dict[str, Any]
         Subject metadata json file
+
+    session_start_date_time: Union[datetime, None]
+        Session start used to compute the subject age. Defaults to the
+        data description creation time.
 
     Returns
     -------
@@ -496,15 +502,15 @@ def get_subject_nwb_object(
             "background_strain"
         ) or subject_metadata.get("breeding_group")
 
-    session_start_date_string = data_description["creation_time"]
     dob = subject_details["date_of_birth"]
     subject_dob = dt.strptime(dob, "%Y-%m-%d").replace(
         tzinfo=pytz.timezone("US/Pacific")
     )
 
-    session_start_date_time = _get_session_start_date_time(
-        session_start_date_string
-    )
+    if session_start_date_time is None:
+        session_start_date_time = _get_session_start_date_time(
+            data_description["creation_time"]
+        )
 
     subject_age = session_start_date_time - subject_dob
 
@@ -654,12 +660,14 @@ def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
         else {}
     )
 
-    nwb_subject = get_subject_nwb_object(data_description, subject_metadata)
     start_time_key = (
         "acquisition_start_time" if ads_2 else "session_start_time"
     )
     session_start_date_time = _get_session_start_date_time(
         session_metadata[start_time_key]
+    )
+    nwb_subject = get_subject_nwb_object(
+        data_description, subject_metadata, session_start_date_time
     )
 
     generation_code = _get_generation_code(processing_metadata)
