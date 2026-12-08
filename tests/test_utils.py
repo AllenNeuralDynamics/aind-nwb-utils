@@ -628,6 +628,34 @@ class TestUtils(unittest.TestCase):
             "aind-nwb-utils",
         )
 
+    def test_create_nwb_base_file_ads2_subject_age(self):
+        """Subject age is measured at acquisition start, not creation."""
+        ads2_path = Path("tests/resources/ads2")
+        with open(ads2_path / "acquisition.json") as f:
+            acquisition = json.load(f)
+        acquisition["acquisition_start_time"] = "2026-12-03T13:01:24-08:00"
+        with open(Path("tests/resources/data_description.json")) as f:
+            data_description = json.load(f)
+        data_description["modalities"] = data_description.pop("modality")
+        data_description["creation_time"] = "2026-12-08T10:00:00-08:00"
+        with open(Path("tests/resources/subject_2_0.json")) as f:
+            subject = json.load(f)
+        subject["subject_details"]["date_of_birth"] = "2026-09-01"
+
+        metadata_map = {
+            ads2_path / "data_description.json": data_description,
+            ads2_path / "subject.json": subject,
+            ads2_path / "acquisition.json": acquisition,
+        }
+
+        with patch(
+            "aind_nwb_utils.utils.open_metadata_jsons",
+            return_value=metadata_map,
+        ):
+            nwb_file_base = create_base_nwb_file(ads2_path)
+
+        self.assertEqual(nwb_file_base.subject.age, "P93D")
+
     def test_get_ephys_devices_from_metadata_ads2(self):
         """Test get_ephys_devices_from_metadata with aind-data-schema v2.x"""
         devices, devices_target_location = get_ephys_devices_from_metadata(
