@@ -482,13 +482,19 @@ def get_subject_nwb_object(
 
     session_start_date_time: Union[datetime, None]
         Session start used to compute the subject age. Defaults to the
-        data description creation time.
+        data description creation time. A naive datetime is taken as
+        US/Pacific.
 
     Returns
     -------
     Subject
         The Subject object containing metadata such as subject ID,
         species, sex, date of birth, and other experimental details.
+
+    Raises
+    ------
+    ValueError
+        If the session starts before the subject's date of birth.
     """
 
     if parse(subject_metadata["schema_version"]) >= parse("2.0.0"):
@@ -502,14 +508,21 @@ def get_subject_nwb_object(
             "background_strain"
         ) or subject_metadata.get("breeding_group")
 
+    pacific = pytz.timezone("US/Pacific")
     dob = subject_details["date_of_birth"]
-    subject_dob = dt.strptime(dob, "%Y-%m-%d").replace(
-        tzinfo=pytz.timezone("US/Pacific")
-    )
+    subject_dob = pacific.localize(dt.strptime(dob, "%Y-%m-%d"))
 
     if session_start_date_time is None:
         session_start_date_time = _get_session_start_date_time(
             data_description["creation_time"]
+        )
+    elif session_start_date_time.tzinfo is None:
+        session_start_date_time = pacific.localize(session_start_date_time)
+
+    if session_start_date_time < subject_dob:
+        raise ValueError(
+            f"Session start {session_start_date_time.isoformat()} is before "
+            f"the subject's date of birth {dob}"
         )
 
     subject_age = session_start_date_time - subject_dob

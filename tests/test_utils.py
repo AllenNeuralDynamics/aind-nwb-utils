@@ -9,6 +9,7 @@ from unittest.mock import MagicMock, create_autospec, patch
 
 import h5py
 import numpy as np
+import pytz
 from hdmf.common import DynamicTable
 from hdmf_zarr import NWBZarrIO
 from pynwb import NWBHDF5IO, NWBFile, TimeSeries
@@ -538,6 +539,48 @@ class TestUtils(unittest.TestCase):
             data_description, subject_metadata
         )
         self.assertTrue(isinstance(subject_object, Subject))
+
+    def _subject_born(self, date_of_birth):
+        """Return the v2 subject fixture with the given date of birth."""
+        with open(Path("tests/resources/subject_2_0.json"), "r") as f:
+            subject_metadata = json.load(f)
+        subject_metadata["subject_details"]["date_of_birth"] = date_of_birth
+        return subject_metadata
+
+    def test_get_subject_nwb_object_age_after_midnight_dst(self):
+        """Age counts whole Pacific days just after midnight in summer."""
+        pacific = pytz.timezone("US/Pacific")
+        session_start = pacific.localize(datetime.datetime(2026, 9, 10, 0, 15))
+
+        subject_object = get_subject_nwb_object(
+            {}, self._subject_born("2026-09-01"), session_start
+        )
+
+        self.assertEqual(subject_object.age, "P9D")
+        self.assertEqual(
+            subject_object.date_of_birth.utcoffset(),
+            datetime.timedelta(hours=-7),
+        )
+
+    def test_get_subject_nwb_object_naive_session_start(self):
+        """A naive session start is taken as US/Pacific."""
+        session_start = datetime.datetime(2026, 9, 10, 12, 0)
+
+        subject_object = get_subject_nwb_object(
+            {}, self._subject_born("2026-09-01"), session_start
+        )
+
+        self.assertEqual(subject_object.age, "P9D")
+
+    def test_get_subject_nwb_object_session_before_birth(self):
+        """A session start before birth is rejected."""
+        pacific = pytz.timezone("US/Pacific")
+        session_start = pacific.localize(datetime.datetime(2026, 8, 1, 12, 0))
+
+        with self.assertRaisesRegex(ValueError, "before the subject"):
+            get_subject_nwb_object(
+                {}, self._subject_born("2026-09-01"), session_start
+            )
 
     def test_create_nwb_base_file(self):
         """Test create_nwb_base_file with ADS 1.x (session.json)"""

@@ -2,7 +2,7 @@
    "alleles": [],
    "background_strain": null,
    "breeding_info": null,
-   "date_of_birth": "2024-12-17",
+   "date_of_birth": "2024-08-05",
    "describedBy": "https://raw.githubusercontent.com/AllenNeuralDynamics/aind-data-schema/main/src/aind_data_schema/core/subject.py",
    "genotype": "wt/wt",
    "housing": {
