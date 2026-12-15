@@ -612,6 +612,39 @@ class TestUtils(unittest.TestCase):
         finally:
             os.unlink(nwb_path)
 
+    def test_create_nwb_base_file_timestamps_reference_time(self):
+        """timestamps_reference_time defaults to session start, or is set"""
+        default = create_base_nwb_file(Path("tests/resources"))
+        self.assertEqual(
+            default.timestamps_reference_time, default.session_start_time
+        )
+
+        aware = datetime.datetime(
+            2026, 12, 3, 13, 5, 0, tzinfo=datetime.timezone.utc
+        )
+        nwb_aware = create_base_nwb_file(
+            Path("tests/resources"), timestamps_reference_time=aware
+        )
+        self.assertEqual(nwb_aware.timestamps_reference_time, aware)
+
+        naive = datetime.datetime(2026, 12, 3, 13, 5, 0)
+        nwb_naive = create_base_nwb_file(
+            Path("tests/resources"), timestamps_reference_time=naive
+        )
+        self.assertEqual(
+            nwb_naive.timestamps_reference_time,
+            pytz.timezone("US/Pacific").localize(naive),
+        )
+
+        before_start = pytz.timezone("US/Pacific").localize(
+            datetime.datetime(2024, 11, 11, 18, 0, 0)
+        )
+        with self.assertRaisesRegex(ValueError, "before the session start"):
+            create_base_nwb_file(
+                Path("tests/resources"),
+                timestamps_reference_time=before_start,
+            )
+
     @patch(
         "aind_nwb_utils.utils.package_version",
         return_value="0.2.7",
