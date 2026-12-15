@@ -647,11 +647,6 @@ def create_base_nwb_file(
     -------
     pynwb.NWBFile
         The base nwb file with subject metadata
-
-    Raises
-    ------
-    ValueError
-        If timestamps_reference_time is before the session start time.
     """
     data_path = Path(data_path)
     acquisition_json_path = data_path / "acquisition.json"
@@ -715,20 +710,15 @@ def create_base_nwb_file(
             " Experiment includes " + ", ".join(modalities) + " modalities."
         )
 
-    if timestamps_reference_time is not None:
-        # A naive datetime is taken as US/Pacific (like session start).
-        # Otherwise pynwb would apply the machine's local timezone, and
-        # comparing it to the aware session start would raise TypeError.
-        if timestamps_reference_time.tzinfo is None:
-            timestamps_reference_time = pytz.timezone("US/Pacific").localize(
-                timestamps_reference_time
-            )
-        if timestamps_reference_time < session_start_date_time:
-            raise ValueError(
-                "timestamps_reference_time "
-                f"{timestamps_reference_time.isoformat()} is before the "
-                f"session start time {session_start_date_time.isoformat()}"
-            )
+    # A naive datetime is taken as US/Pacific (like session start).
+    # Otherwise pynwb would apply the machine's local timezone.
+    if (
+        timestamps_reference_time is not None
+        and timestamps_reference_time.tzinfo is None
+    ):
+        timestamps_reference_time = pytz.timezone("US/Pacific").localize(
+            timestamps_reference_time
+        )
 
     nwb_file = NWBFile(
         session_description=experiment_description,

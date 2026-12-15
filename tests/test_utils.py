@@ -636,14 +636,14 @@ class TestUtils(unittest.TestCase):
             pytz.timezone("US/Pacific").localize(naive),
         )
 
-        before_start = pytz.timezone("US/Pacific").localize(
-            datetime.datetime(2024, 11, 11, 18, 0, 0)
+        # e.g. a Harp clock reset before the session start is allowed
+        before_start = datetime.datetime(
+            2024, 11, 11, 0, 0, 0, tzinfo=datetime.timezone.utc
         )
-        with self.assertRaisesRegex(ValueError, "before the session start"):
-            create_base_nwb_file(
-                Path("tests/resources"),
-                timestamps_reference_time=before_start,
-            )
+        nwb_before = create_base_nwb_file(
+            Path("tests/resources"), timestamps_reference_time=before_start
+        )
+        self.assertEqual(nwb_before.timestamps_reference_time, before_start)
 
     @patch(
         "aind_nwb_utils.utils.package_version",
