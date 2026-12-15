@@ -626,7 +626,10 @@ def _get_generation_code(
     return generation_code
 
 
-def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
+def create_base_nwb_file(
+    data_path: Path,
+    timestamps_reference_time: Union[dt, None] = None,
+) -> pynwb.NWBFile:
     """
     Creates the base nwb file given the path to the metadata files
 
@@ -635,10 +638,20 @@ def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
     data_path: Path
         The path with the relevant metadata files
 
+    timestamps_reference_time: Union[datetime, None]
+        Date and time corresponding to time zero of all timestamps in the
+        file. Defaults to None, in which case NWBFile uses the session
+        start time. A naive datetime is taken as US/Pacific.
+
     Returns
     -------
     pynwb.NWBFile
         The base nwb file with subject metadata
+
+    Raises
+    ------
+    ValueError
+        If timestamps_reference_time is before the session start time.
     """
     data_path = Path(data_path)
     acquisition_json_path = data_path / "acquisition.json"
@@ -702,10 +715,26 @@ def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
             " Experiment includes " + ", ".join(modalities) + " modalities."
         )
 
+    if timestamps_reference_time is not None:
+        # A naive datetime is taken as US/Pacific (like session start).
+        # Otherwise pynwb would apply the machine's local timezone, and
+        # comparing it to the aware session start would raise TypeError.
+        if timestamps_reference_time.tzinfo is None:
+            timestamps_reference_time = pytz.timezone("US/Pacific").localize(
+                timestamps_reference_time
+            )
+        if timestamps_reference_time < session_start_date_time:
+            raise ValueError(
+                "timestamps_reference_time "
+                f"{timestamps_reference_time.isoformat()} is before the "
+                f"session start time {session_start_date_time.isoformat()}"
+            )
+
     nwb_file = NWBFile(
         session_description=experiment_description,
         identifier=str(uuid.uuid4()),
         session_start_time=session_start_date_time,
+        timestamps_reference_time=timestamps_reference_time,
         institution=data_description["institution"].get("name", None),
         subject=nwb_subject,
         session_id=data_description["name"],
