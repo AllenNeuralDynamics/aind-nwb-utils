@@ -626,7 +626,10 @@ def _get_generation_code(
     return generation_code
 
 
-def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
+def create_base_nwb_file(
+    data_path: Path,
+    timestamps_reference_time: Union[dt, None] = None,
+) -> pynwb.NWBFile:
     """
     Creates the base nwb file given the path to the metadata files
 
@@ -634,6 +637,11 @@ def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
     ----------
     data_path: Path
         The path with the relevant metadata files
+
+    timestamps_reference_time: Union[datetime, None]
+        Date and time corresponding to time zero of all timestamps in the
+        file. Defaults to None, in which case NWBFile uses the session
+        start time. A naive datetime is taken as US/Pacific.
 
     Returns
     -------
@@ -702,10 +710,21 @@ def create_base_nwb_file(data_path: Path) -> pynwb.NWBFile:
             " Experiment includes " + ", ".join(modalities) + " modalities."
         )
 
+    # A naive datetime is taken as US/Pacific (like session start).
+    # Otherwise pynwb would apply the machine's local timezone.
+    if (
+        timestamps_reference_time is not None
+        and timestamps_reference_time.tzinfo is None
+    ):
+        timestamps_reference_time = pytz.timezone("US/Pacific").localize(
+            timestamps_reference_time
+        )
+
     nwb_file = NWBFile(
         session_description=experiment_description,
         identifier=str(uuid.uuid4()),
         session_start_time=session_start_date_time,
+        timestamps_reference_time=timestamps_reference_time,
         institution=data_description["institution"].get("name", None),
         subject=nwb_subject,
         session_id=data_description["name"],
